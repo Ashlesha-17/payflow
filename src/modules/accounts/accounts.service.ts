@@ -1,3 +1,5 @@
+import { createHash } from "crypto";
+import type { PoolClient } from "pg";
 import { z } from "zod";
 import { pool, withTransaction } from "../../db/pool";
 import {
@@ -5,6 +7,7 @@ import {
   NotFoundError,
   ValidationError,
 } from "../../errors";
+import { runIdempotent } from "../idempotency/idempotency";
 import {
   Account,
   AccountType,
@@ -25,11 +28,22 @@ const transferSchema = z.object({
 
 export type TransferInput = z.input<typeof transferSchema>;
 
+export interface TransferOptions {
+  idempotencyKey?: string;
+  merchantId?: string; // keeps idempotency keys separate per merchant
+}
+
+export interface TransferResult {
+  transactionId: string;
+  replayed: boolean;
+}
+
 export async function createAccount(
   ownerRef: string,
-  type: AccountType = "user"
+  type: AccountType = "user",
+  merchantId: string | null = null
 ): Promise<Account> {
-  return withTransaction((client) => insertAccount(client, ownerRef, type));
+  return withTransaction((client) => insertAccount(client, ownerRef, type, merchantId));
 }
 
 export async function getAccount(id: string): Promise<Account> {
@@ -43,10 +57,42 @@ export async function getAccount(id: string): Promise<Account> {
   }
 }
 
-// Convention: balance = sum(CREDIT) - sum(DEBIT) for every account.
-// A transfer debits the sender and credits the receiver, so all balances
-// across the system always sum to zero.
-export async function transfer(input: TransferInput): Promise<{ transactionId: string }> {
+// The actual money movement. Runs inside the caller's DB transaction.
+// Convention: balance = sum(CREDIT) - sum(DEBIT) for every account, so all
+// balances across the system always sum to zero.
+async function moveMoney(
+  client: PoolClient,
+  fromId: string,
+  toId: string,
+  amount: number,
+  type: string
+): Promise<{ transactionId: string }> {
+  const locked = await lockAccounts(client, [fromId, toId]);
+  const from = locked.find((a) => a.id === fromId);
+  const to = locked.find((a) => a.id === toId);
+
+  if (!from || !to) throw new NotFoundError("Account not found");
+  if (from.currency !== to.currency) {
+    throw new ValidationError("Currency mismatch");
+  }
+  // System accounts (e.g. the bank) are allowed to go negative.
+  if (from.type === "user" && from.balance < amount) {
+    throw new InsufficientFundsError();
+  }
+
+  const transactionId = await insertLedgerTransaction(client, type);
+  await insertEntry(client, transactionId, fromId, "DEBIT", amount);
+  await insertEntry(client, transactionId, toId, "CREDIT", amount);
+  await applyBalanceChange(client, fromId, -amount);
+  await applyBalanceChange(client, toId, amount);
+
+  return { transactionId };
+}
+
+export async function transfer(
+  input: TransferInput,
+  opts: TransferOptions = {}
+): Promise<TransferResult> {
   const parsed = transferSchema.safeParse(input);
   if (!parsed.success) {
     throw new ValidationError(parsed.error.issues.map((i) => i.message).join(", "));
@@ -54,31 +100,33 @@ export async function transfer(input: TransferInput): Promise<{ transactionId: s
   const { fromId, toId, amount, type } = parsed.data;
   if (fromId === toId) throw new ValidationError("Cannot transfer to the same account");
 
+  const requestHash = createHash("sha256")
+    .update(JSON.stringify([fromId, toId, amount, type]))
+    .digest("hex");
+
   return withTransaction(async (client) => {
-    const locked = await lockAccounts(client, [fromId, toId]);
-    const from = locked.find((a) => a.id === fromId);
-    const to = locked.find((a) => a.id === toId);
-
-    if (!from || !to) throw new NotFoundError("Account not found");
-    if (from.currency !== to.currency) {
-      throw new ValidationError("Currency mismatch");
-    }
-    // System accounts (e.g. the bank) are allowed to go negative.
-    if (from.type === "user" && from.balance < amount) {
-      throw new InsufficientFundsError();
-    }
-
-    const transactionId = await insertLedgerTransaction(client, type);
-    await insertEntry(client, transactionId, fromId, "DEBIT", amount);
-    await insertEntry(client, transactionId, toId, "CREDIT", amount);
-    await applyBalanceChange(client, fromId, -amount);
-    await applyBalanceChange(client, toId, amount);
-
-    return { transactionId };
+    const { result, replayed } = await runIdempotent(
+      client,
+      {
+        scope: `${opts.merchantId ?? "public"}:${type}`,
+        key: opts.idempotencyKey,
+        requestHash,
+      },
+      () => moveMoney(client, fromId, toId, amount, type)
+    );
+    return { transactionId: result.transactionId, replayed };
   });
 }
 
 // Top-up = a transfer from a system (bank) account into the user's wallet.
-export function topUp(bankAccountId: string, userAccountId: string, amount: number) {
-  return transfer({ fromId: bankAccountId, toId: userAccountId, amount, type: "topup" });
+export function topUp(
+  bankAccountId: string,
+  userAccountId: string,
+  amount: number,
+  opts: TransferOptions = {}
+) {
+  return transfer(
+    { fromId: bankAccountId, toId: userAccountId, amount, type: "topup" },
+    opts
+  );
 }

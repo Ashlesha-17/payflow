@@ -9,7 +9,10 @@ export interface Account {
   type: AccountType;
   currency: string;
   balance: number; // paise
+  merchantId: string | null;
 }
+
+const COLUMNS = "id, owner_ref, type, currency, balance, merchant_id";
 
 function toAccount(row: any): Account {
   return {
@@ -18,6 +21,7 @@ function toAccount(row: any): Account {
     type: row.type,
     currency: row.currency,
     balance: Number(row.balance), // pg returns BIGINT as string
+    merchantId: row.merchant_id ?? null,
   };
 }
 
@@ -25,13 +29,14 @@ export async function insertAccount(
   client: PoolClient,
   ownerRef: string,
   type: AccountType,
+  merchantId: string | null = null,
   currency = "INR"
 ): Promise<Account> {
   const { rows } = await client.query(
-    `INSERT INTO accounts (owner_ref, type, currency)
-     VALUES ($1, $2, $3)
-     RETURNING id, owner_ref, type, currency, balance`,
-    [ownerRef, type, currency]
+    `INSERT INTO accounts (owner_ref, type, currency, merchant_id)
+     VALUES ($1, $2, $3, $4)
+     RETURNING ${COLUMNS}`,
+    [ownerRef, type, currency, merchantId]
   );
   return toAccount(rows[0]);
 }
@@ -41,7 +46,7 @@ export async function findAccount(
   id: string
 ): Promise<Account | null> {
   const { rows } = await client.query(
-    `SELECT id, owner_ref, type, currency, balance FROM accounts WHERE id = $1`,
+    `SELECT ${COLUMNS} FROM accounts WHERE id = $1`,
     [id]
   );
   return rows[0] ? toAccount(rows[0]) : null;
@@ -54,7 +59,7 @@ export async function lockAccounts(
   ids: string[]
 ): Promise<Account[]> {
   const { rows } = await client.query(
-    `SELECT id, owner_ref, type, currency, balance
+    `SELECT ${COLUMNS}
        FROM accounts
       WHERE id = ANY($1::uuid[])
       ORDER BY id

@@ -26,3 +26,25 @@ export class InsufficientFundsError extends AppError {
     super("Insufficient funds", 422, "INSUFFICIENT_FUNDS");
   }
 }
+
+export class IdempotencyKeyReusedError extends AppError {
+  constructor() {
+    super(
+      "This Idempotency-Key was already used with a different request",
+      422,
+      "IDEMPOTENCY_KEY_REUSED"
+    );
+  }
+}
+
+export class UnauthorizedError extends AppError {
+  constructor() {
+    super("Missing or invalid API key", 401, "UNAUTHORIZED");
+  }
+}
+
+export class ForbiddenError extends AppError {
+  constructor() {
+    super("You do not have permission to do this", 403, "FORBIDDEN");
+  }
+}
