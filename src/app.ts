@@ -7,6 +7,7 @@ import {
   transfersRouter,
 } from "./modules/accounts/accounts.routes";
 import { merchantsRouter } from "./modules/merchants/merchants.routes";
+import { paymentsRouter } from "./modules/payments/payments.routes";
 import { transactionsRouter } from "./modules/transactions/transactions.routes";
 
 export const app = express();
@@ -28,6 +29,7 @@ app.use("/merchants", authenticate, requireAdmin, merchantsRouter);
 app.use("/accounts/:id/transactions", authenticate, transactionsRouter);
 app.use("/accounts", authenticate, accountsRouter);
 app.use("/transfers", authenticate, transfersRouter);
+app.use("/payments", authenticate, paymentsRouter);
 
 app.use(notFound);
 app.use(errorHandler);

@@ -48,3 +48,15 @@ export class ForbiddenError extends AppError {
     super("You do not have permission to do this", 403, "FORBIDDEN");
   }
 }
+
+export class InvalidStateError extends AppError {
+  constructor(from: string, to: string) {
+    super(`Payment is ${from}; it cannot move to ${to}`, 409, "INVALID_STATE");
+  }
+}
+
+export class RefundExceedsPaymentError extends AppError {
+  constructor() {
+    super("Refund would exceed the captured payment amount", 422, "REFUND_EXCEEDS_PAYMENT");
+  }
+}

@@ -60,7 +60,7 @@ export async function getAccount(id: string): Promise<Account> {
 // The actual money movement. Runs inside the caller's DB transaction.
 // Convention: balance = sum(CREDIT) - sum(DEBIT) for every account, so all
 // balances across the system always sum to zero.
-async function moveMoney(
+export async function moveMoney(
   client: PoolClient,
   fromId: string,
   toId: string,
