@@ -13,5 +13,6 @@ export function as(apiKey: string) {
   return {
     get: (url: string) => request(app).get(url).set("Authorization", auth),
     post: (url: string) => request(app).post(url).set("Authorization", auth),
+    delete: (url: string) => request(app).delete(url).set("Authorization", auth),
   };
 }

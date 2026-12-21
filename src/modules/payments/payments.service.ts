@@ -12,6 +12,7 @@ import { findAccount } from "../accounts/accounts.repo";
 import { moveMoney } from "../accounts/accounts.service";
 import type { AuthContext } from "../auth/apiKeys";
 import { runIdempotent } from "../idempotency/idempotency";
+import { emitEvent } from "../webhooks/events";
 import {
   assertTransition,
   PaymentStatus,
@@ -89,6 +90,8 @@ async function lockPayment(client: PoolClient, auth: AuthContext, id: string): P
   return payment;
 }
 
+// Changes the status, records the audit row, and queues the webhook event,
+// all inside the caller's transaction.
 async function setStatus(client: PoolClient, payment: Payment, to: PaymentStatus): Promise<Payment> {
   assertTransition(payment.status, to);
   const { rows } = await client.query(
@@ -99,7 +102,9 @@ async function setStatus(client: PoolClient, payment: Payment, to: PaymentStatus
     `INSERT INTO payment_events (payment_id, from_status, to_status) VALUES ($1, $2, $3)`,
     [payment.id, payment.status, to]
   );
-  return toPayment(rows[0]);
+  const updated = toPayment(rows[0]);
+  await emitEvent(client, updated.merchantId, `payment.${to}`, { payment: updated });
+  return updated;
 }
 
 export async function createPayment(
@@ -152,6 +157,7 @@ export async function createPayment(
           `INSERT INTO payment_events (payment_id, from_status, to_status) VALUES ($1, NULL, 'created')`,
           [payment.id]
         );
+        await emitEvent(client, payment.merchantId, "payment.created", { payment });
         return payment;
       }
     );
