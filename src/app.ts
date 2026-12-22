@@ -1,7 +1,9 @@
 import express from "express";
+import { env } from "./config/env";
 import { pool } from "./db/pool";
 import { authenticate, requireAdmin } from "./middleware/auth";
 import { errorHandler, notFound } from "./middleware/errorHandler";
+import { rateLimit } from "./middleware/rateLimit";
 import {
   accountsRouter,
   transfersRouter,
@@ -25,13 +27,28 @@ app.get("/health", async (_req, res) => {
   }
 });
 
-// Everything below needs a valid API key
-app.use("/merchants", authenticate, requireAdmin, merchantsRouter);
-app.use("/accounts/:id/transactions", authenticate, transactionsRouter);
-app.use("/accounts", authenticate, accountsRouter);
-app.use("/transfers", authenticate, transfersRouter);
-app.use("/payments", authenticate, paymentsRouter);
-app.use("/webhooks", authenticate, webhooksRouter);
+// One bucket per API key. Reads cost 1 token, anything that writes costs 2.
+const apiRateLimit = rateLimit({
+  name: "api-key",
+  capacity: env.RATE_LIMIT_CAPACITY,
+  refillPerSec: env.RATE_LIMIT_REFILL_PER_SEC,
+  key: (_req, res) => res.locals.auth?.keyId,
+  cost: (req) => (req.method === "GET" ? 1 : 2),
+});
+
+// Everything below needs a valid API key, and is rate limited per key
+app.use(
+  ["/merchants", "/accounts", "/transfers", "/payments", "/webhooks"],
+  authenticate,
+  apiRateLimit
+);
+
+app.use("/merchants", requireAdmin, merchantsRouter);
+app.use("/accounts/:id/transactions", transactionsRouter);
+app.use("/accounts", accountsRouter);
+app.use("/transfers", transfersRouter);
+app.use("/payments", paymentsRouter);
+app.use("/webhooks", webhooksRouter);
 
 app.use(notFound);
 app.use(errorHandler);

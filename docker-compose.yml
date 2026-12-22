@@ -14,5 +14,15 @@ services:
       # runs *.sql files automatically, but only the first time the volume is created
       - ./src/db/migrations:/docker-entrypoint-initdb.d
 
+  redis:
+    image: redis:7-alpine
+    container_name: payflow-redis
+    restart: unless-stopped
+    # host port 6380, so it can't clash with any Redis already on your PC.
+    # No persistence: rate-limit counters are disposable.
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    ports:
+      - "6380:6379"
+
 volumes:
   pgdata:
