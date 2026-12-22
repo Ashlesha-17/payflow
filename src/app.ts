@@ -12,6 +12,7 @@ import { fundingsRouter } from "./modules/fundings/fundings.routes";
 import { merchantsRouter } from "./modules/merchants/merchants.routes";
 import { paymentsRouter } from "./modules/payments/payments.routes";
 import { providerRouter } from "./modules/provider/provider.routes";
+import { reconciliationRouter } from "./modules/reconciliation/reconciliation.routes";
 import { transactionsRouter } from "./modules/transactions/transactions.routes";
 import { webhooksRouter } from "./modules/webhooks/webhooks.routes";
 
@@ -40,7 +41,16 @@ const apiRateLimit = rateLimit({
 
 // Everything below needs a valid API key, and is rate limited per key
 app.use(
-  ["/merchants", "/accounts", "/transfers", "/payments", "/webhooks", "/fundings", "/provider"],
+  [
+    "/merchants",
+    "/accounts",
+    "/transfers",
+    "/payments",
+    "/webhooks",
+    "/fundings",
+    "/provider",
+    "/reconciliation",
+  ],
   authenticate,
   apiRateLimit
 );
@@ -52,6 +62,7 @@ app.use("/transfers", transfersRouter);
 app.use("/payments", paymentsRouter);
 app.use("/webhooks", webhooksRouter);
 app.use("/fundings", fundingsRouter);
+app.use("/reconciliation", requireAdmin, reconciliationRouter);
 
 // Demo controls for the simulated bank: admin only, never in production
 if (process.env.NODE_ENV !== "production") {

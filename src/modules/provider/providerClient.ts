@@ -1,6 +1,6 @@
 import { CircuitBreaker } from "../../lib/circuitBreaker";
-import { ProviderDeclinedError } from "./errors";
-import { fakeBank } from "./fakeBank";
+import { ProviderDeclinedError, ProviderUnavailableError } from "./errors";
+import { BankRecord, fakeBank } from "./fakeBank";
 
 // All calls to the bank go through this one breaker.
 // BANK_* variables are dev/test overrides (tests use short values).
@@ -20,4 +20,13 @@ export const bankBreaker = new CircuitBreaker({
 
 export function chargeBank(reference: string, amount: number) {
   return bankBreaker.execute((signal) => fakeBank.charge({ reference, amount }, signal));
+}
+
+// "What did the bank really do with this reference?"
+// It goes through the same breaker, so a sick bank is not hammered with lookups either.
+export function lookupBankCharge(reference: string): Promise<BankRecord | null> {
+  return bankBreaker.execute(async () => {
+    if (fakeBank.getChaos().down) throw new ProviderUnavailableError("The bank is down");
+    return fakeBank.lookup(reference);
+  });
 }

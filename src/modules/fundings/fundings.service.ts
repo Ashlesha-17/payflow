@@ -33,7 +33,7 @@ export interface Funding {
   createdAt: string;
 }
 
-type Outcome =
+export type Outcome =
   | { kind: "succeeded"; providerRef: string }
   | { kind: "failed"; code: string; reason: string } // the bank did NOT take the money
   | { kind: "unknown" }; // timeout: the bank may or may not have taken the money
@@ -72,10 +72,10 @@ async function callBank(funding: Funding): Promise<Outcome> {
   }
 }
 
-// Records the result in one database transaction.
-// If crediting the wallet fails here, the funding stays pending and the
-// reconciliation job (next part) will notice that the bank has the money.
-async function settle(funding: Funding, outcome: Outcome): Promise<Funding> {
+// Records the result in one database transaction. The row lock and the pending check
+// make this safe to call from the request AND from the reconciliation job: whoever
+// gets there first settles it, and the other one sees it is already settled.
+export async function settle(funding: Funding, outcome: Outcome): Promise<Funding> {
   if (outcome.kind === "unknown") return funding;
 
   return withTransaction(async (client) => {
@@ -184,4 +184,23 @@ export async function getFunding(auth: AuthContext, id: string): Promise<Funding
     throw new NotFoundError("Funding not found");
   }
   return toFunding(row);
+}
+
+// Fundings still waiting for an answer, oldest first. `minAgeSeconds` is the grace
+// period: a request that is still in flight also looks pending, so we skip young rows.
+export async function listPendingFundings(opts: {
+  minAgeSeconds: number;
+  limit: number;
+  ids?: string[];
+}): Promise<Funding[]> {
+  const { rows } = await pool.query(
+    `SELECT ${COLUMNS} FROM fundings
+      WHERE status = 'pending'
+        AND created_at <= now() - make_interval(secs => $1::double precision)
+        AND ($3::uuid[] IS NULL OR id = ANY($3::uuid[]))
+      ORDER BY created_at
+      LIMIT $2`,
+    [opts.minAgeSeconds, opts.limit, opts.ids ?? null]
+  );
+  return rows.map(toFunding);
 }
