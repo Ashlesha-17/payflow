@@ -497,6 +497,29 @@ The rate limiter is switched off in tests unless a test switches it on, so the o
 Tests write to the database you point them at, and the ledger is append-only, so a long-lived development database accumulates test rows.
 
 **CI** (GitHub Actions) runs on every push: install, type check, create the schema from the migration files, then all tests, against fresh PostgreSQL 16 and Redis 7 containers.
+## Screenshots
+
+**CI: all 113 tests passing on a clean machine**
+
+![CI run](docs/ci-run.png)
+
+**A signed webhook as a merchant's server receives it**
+
+![Webhook headers](docs/webhook-headers.png)
+
+**Circuit breaker: five bank errors open the breaker, then calls fail fast without touching the bank**
+
+![Circuit breaker demo](docs/circuit-breaker.png)
+## Screenshots
+
+**CI: all 113 tests passing on a clean machine**
+
+![CI run](docs/ci-run.png)
+
+**A merchant's server verifying signed webhooks**
+
+![Webhook receiver](docs/webhook-receiver.png)
+
 
 ## Known limitations
 
