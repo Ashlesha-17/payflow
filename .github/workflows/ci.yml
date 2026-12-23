@@ -9,10 +9,34 @@ jobs:
   test:
     runs-on: ubuntu-latest
 
+    # GitHub starts these two containers before the steps run, and waits until they are healthy
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: payflow
+          POSTGRES_PASSWORD: payflow
+          POSTGRES_DB: payflow
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U payflow -d payflow"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
     env:
-      # The app checks this setting when it loads. The unit tests never connect to a
-      # database, so a placeholder is enough for now (Step 2 adds a real one).
-      DATABASE_URL: postgres://payflow:payflow@localhost:5433/payflow
+      DATABASE_URL: postgres://payflow:payflow@localhost:5432/payflow
+      REDIS_URL: redis://localhost:6379
 
     steps:
       - name: Get the code
@@ -27,5 +51,12 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Unit tests (no database needed)
-        run: npx jest tests/circuitBreaker.test.ts tests/fakeBank.test.ts tests/stateMachine.test.ts tests/webhooks.unit.test.ts
+      - name: Create the database tables
+        run: |
+          for f in src/db/migrations/*.sql; do
+            echo "Applying $f"
+            psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$f"
+          done
+
+      - name: Run all tests
+        run: npm test -- --ci
