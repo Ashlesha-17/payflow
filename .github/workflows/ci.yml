@@ -1,0 +1,31 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    env:
+      # The app checks this setting when it loads. The unit tests never connect to a
+      # database, so a placeholder is enough for now (Step 2 adds a real one).
+      DATABASE_URL: postgres://payflow:payflow@localhost:5433/payflow
+
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Unit tests (no database needed)
+        run: npx jest tests/circuitBreaker.test.ts tests/fakeBank.test.ts tests/stateMachine.test.ts tests/webhooks.unit.test.ts
