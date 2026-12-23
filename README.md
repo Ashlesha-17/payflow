@@ -510,15 +510,6 @@ Tests write to the database you point them at, and the ledger is append-only, so
 **Circuit breaker: five bank errors open the breaker, then calls fail fast without touching the bank**
 
 ![Circuit breaker demo](docs/circuit-breaker.png)
-## Screenshots
-
-**CI: all 113 tests passing on a clean machine**
-
-![CI run](docs/ci-run.png)
-
-**A merchant's server verifying signed webhooks**
-
-![Webhook receiver](docs/webhook-receiver.png)
 
 
 ## Known limitations
