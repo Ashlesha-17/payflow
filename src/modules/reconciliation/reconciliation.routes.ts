@@ -3,6 +3,8 @@ import { z } from "zod";
 import { asyncHandler } from "../../middleware/errorHandler";
 import { reconcilePendingFundings } from "./fundings.reconcile";
 import { runIntegrityChecks } from "./ledger.integrity";
+import { getLastRun, runReconciliationCycle } from "./reconcileJob";
+import { getSchedulerStatus } from "./scheduler";
 
 const bodySchema = z.object({
   minAgeSeconds: z.number().min(0).max(86_400).optional(),
@@ -28,11 +30,23 @@ reconciliationRouter.post(
   })
 );
 
-// Audit the books. Read-only: it never changes any data. The answer is always 200 with
-// the report, and a monitor should look at `ok` in the body.
+// Audit the books (read-only)
 reconciliationRouter.get(
   "/integrity",
   asyncHandler(async (_req, res) => {
     res.json(await runIntegrityChecks());
+  })
+);
+
+// Is the scheduler on, and how did the last run in this process go?
+reconciliationRouter.get("/status", (_req, res) => {
+  res.json({ scheduler: getSchedulerStatus(), lastRun: getLastRun() });
+});
+
+// Run one full cycle now (settle fundings, then audit)
+reconciliationRouter.post(
+  "/run",
+  asyncHandler(async (_req, res) => {
+    res.json(await runReconciliationCycle());
   })
 );
