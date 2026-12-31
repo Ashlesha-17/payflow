@@ -1,5 +1,6 @@
 import { pool } from "../../db/pool";
 import { reconcilePendingFundings } from "./fundings.reconcile";
+import { HousekeepingResult, runHousekeeping } from "./housekeeping";
 import { runIntegrityChecks } from "./ledger.integrity";
 
 // Any number works, as long as every server uses the same one
@@ -15,9 +16,10 @@ export interface JobRun {
   startedAt: string;
   finishedAt: string;
   durationMs: number;
-  ok: boolean; // true only if both steps finished and no integrity check failed
+  ok: boolean; // true only if every step finished and no integrity check failed
   fundings: { checked: number; credited: number; failed: number; leftPending: number } | null;
   integrity: { ok: boolean; failed: number; warnings: number; failedChecks: string[] } | null;
+  housekeeping: HousekeepingResult | null;
   errors: string[];
 }
 
@@ -34,6 +36,7 @@ async function execute(opts: CycleOptions): Promise<JobRun> {
   const errors: string[] = [];
   let fundings: JobRun["fundings"] = null;
   let integrity: JobRun["integrity"] = null;
+  let housekeeping: JobRun["housekeeping"] = null;
 
   // Step 1: settle fundings the bank has answered for
   try {
@@ -65,6 +68,13 @@ async function execute(opts: CycleOptions): Promise<JobRun> {
     errors.push(`integrity checks: ${messageOf(err)}`);
   }
 
+  // Step 3: delete old idempotency keys and webhook events
+  try {
+    housekeeping = await runHousekeeping();
+  } catch (err) {
+    errors.push(`housekeeping: ${messageOf(err)}`);
+  }
+
   return {
     startedAt: new Date(started).toISOString(),
     finishedAt: new Date().toISOString(),
@@ -72,6 +82,7 @@ async function execute(opts: CycleOptions): Promise<JobRun> {
     ok: errors.length === 0 && integrity !== null && integrity.ok,
     fundings,
     integrity,
+    housekeeping,
     errors,
   };
 }
@@ -83,11 +94,20 @@ function logRun(run: JobRun): void {
       "[reconcile] PROBLEM:",
       JSON.stringify({ errors: run.errors, failedChecks: run.integrity?.failedChecks ?? [] })
     );
-  } else if (run.fundings && run.fundings.checked > 0) {
+    return;
+  }
+  if (run.fundings && run.fundings.checked > 0) {
     const f = run.fundings;
     console.log(
       `[reconcile] checked ${f.checked} pending fundings: ${f.credited} credited, ` +
         `${f.failed} failed, ${f.leftPending} still pending`
+    );
+  }
+  const h = run.housekeeping;
+  if (h && (h.idempotencyKeysDeleted > 0 || h.webhookEventsDeleted > 0)) {
+    console.log(
+      `[reconcile] housekeeping deleted ${h.idempotencyKeysDeleted} idempotency keys ` +
+        `and ${h.webhookEventsDeleted} webhook events`
     );
   }
 }
