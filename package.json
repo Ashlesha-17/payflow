@@ -9,7 +9,8 @@
     "build": "tsc",
     "start": "node dist/server.js",
     "test": "jest",
-    "create-key": "tsx src/scripts/createKey.ts"
+    "create-key": "tsx src/scripts/createKey.ts",
+    "integrity": "tsx src/scripts/integrity.ts"
   },
   "keywords": [],
   "author": "",
