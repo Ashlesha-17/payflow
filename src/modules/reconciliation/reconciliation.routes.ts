@@ -2,6 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { asyncHandler } from "../../middleware/errorHandler";
 import { reconcilePendingFundings } from "./fundings.reconcile";
+import { runIntegrityChecks } from "./ledger.integrity";
 
 const bodySchema = z.object({
   minAgeSeconds: z.number().min(0).max(86_400).optional(),
@@ -12,6 +13,7 @@ const bodySchema = z.object({
 // Admin only (enforced in app.ts)
 export const reconciliationRouter = Router();
 
+// Settle pending fundings by asking the bank what really happened
 reconciliationRouter.post(
   "/fundings",
   asyncHandler(async (req, res) => {
@@ -23,5 +25,14 @@ reconciliationRouter.post(
         ids: body.fundingIds,
       })
     );
+  })
+);
+
+// Audit the books. Read-only: it never changes any data. The answer is always 200 with
+// the report, and a monitor should look at `ok` in the body.
+reconciliationRouter.get(
+  "/integrity",
+  asyncHandler(async (_req, res) => {
+    res.json(await runIntegrityChecks());
   })
 );
