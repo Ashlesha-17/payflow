@@ -20,6 +20,7 @@ It is built to stay correct under retries, crashes and concurrent requests.
 - [Data model](#data-model)
 - [Design decisions](#design-decisions)
 - [Testing and CI](#testing-and-ci)
+- [Performance](#performance)
 - [Known limitations](#known-limitations)
 - [Project structure](#project-structure)
 
@@ -511,6 +512,32 @@ Tests write to the database you point them at, and the ledger is append-only, so
 
 ![Circuit breaker demo](docs/circuit-breaker.png)
 
+## Performance
+
+Load test with [k6](https://k6.io) (`loadtest/payflow.js`), 60 seconds per run, three runs:
+30 transfers per second, 8 payment flows per second (create, authorize, capture) and 30 history reads per second (two requests each),
+which is about 114 requests per second in total.
+
+| | Median of 3 runs |
+|---|---|
+| Throughput | 114 requests/s |
+| Failed requests | 0% |
+| p95 latency, all requests | 25 ms |
+| p95 latency by type | transfers 28 ms, payments 25 ms, reads 10 ms |
+
+Across the three runs, p95 latency was between 24 and 49 ms. One run had a short stall (maximum latency 2.8 s) with no failures.
+
+**Conditions:** one API instance, PostgreSQL and Redis in Docker on the same laptop as the load generator (Intel Core i3-1115G4, 2 cores / 4 threads, 8 GB RAM), with the rate limiter and the reconciliation timer switched off.
+Numbers from a laptop are a rough guide and not a capacity guarantee.
+
+**Limit found:** at about twice this load (roughly 210 requests per second), p95 latency rose to 1.3 s because requests queued up.
+I have not yet isolated the cause. My guess is the shared escrow row that every payment locks, and the database connection pool of 10.
+
+Run it yourself (the API must be started with `RATE_LIMIT_ENABLED=false` and `RECONCILE_INTERVAL_SECONDS=0`):
+
+```bash
+k6 run -e ADMIN_KEY=<an admin key> -e SCALE=0.5 -e DURATION=60s loadtest/payflow.js
+```
 
 ## Known limitations
 
