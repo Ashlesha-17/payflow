@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api } from './api'
 import Transfers from './Transfers'
+import Payments from './Payments'
 
 type Account = { id: string; ownerRef: string; balance: number }
 
@@ -61,6 +62,7 @@ export default function Accounts() {
         ))}
       </ul>
       <Transfers list={list} onDone={load} />
+      <Payments list={list} onDone={load} />
     </section>
   )
 }
