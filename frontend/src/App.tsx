@@ -31,6 +31,7 @@ export default function App() {
       <main>
         <h1>PayFlow</h1>
         <button onClick={logout}>Log out</button>
+        <Accounts />
       </main>
     )
   }
