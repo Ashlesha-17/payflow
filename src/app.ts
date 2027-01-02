@@ -19,8 +19,9 @@ import { webhooksRouter } from "./modules/webhooks/webhooks.routes";
 import { demoRouter } from "./modules/demo/demo.routes";
 
 export const app = express();
-app.use(cors({ origin: process.env.FRONTEND_ORIGIN ?? "http://localhost:5173" }));
 
+app.set("trust proxy", 1);
+app.use(cors({ origin: process.env.FRONTEND_ORIGIN ?? "http://localhost:5173" }));
 app.use(express.json());
 
 // Public
