@@ -15,10 +15,24 @@ export default function Accounts() {
   const [name, setName] = useState('')
   const [error, setError] = useState('')
 
-  const load = () =>
-    Promise.all(ids().map(id => api(`/accounts/${id}`)))
-      .then(setList)
-      .catch(e => setError(e.message))
+  const load = async () => {
+    const saved = ids()
+    const results = await Promise.allSettled(saved.map(id => api(`/accounts/${id}`)))
+
+    // forget accounts that no longer exist (for example after a database reset)
+    const alive = saved.filter((_, i) => {
+      const r = results[i]
+      return r.status === 'fulfilled' || (r.reason as { status?: number }).status !== 404
+    })
+    if (alive.length !== saved.length) localStorage.setItem('accounts', JSON.stringify(alive))
+
+    const failure = results.find(
+      r => r.status === 'rejected' && (r.reason as { status?: number }).status !== 404,
+    )
+    if (failure) setError((failure as PromiseRejectedResult).reason.message)
+
+    setList(results.flatMap(r => (r.status === 'fulfilled' ? [r.value as Account] : [])))
+  }
 
   useEffect(() => { load() }, [])
 

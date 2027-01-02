@@ -1,5 +1,9 @@
+// Development: the Vite proxy forwards /api to http://localhost:3000.
+// Production: set VITE_API_URL, for example https://your-api.example.com
+const BASE = import.meta.env.VITE_API_URL ?? '/api'
+
 export async function api(path: string, options: RequestInit = {}) {
-  const res = await fetch('/api' + path, {
+  const res = await fetch(BASE + path, {
     ...options,
     headers: {
       'Content-Type': 'application/json',
