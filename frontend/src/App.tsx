@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { api } from './api'
 import Accounts from './Accounts'
+import Status from './Status'
 
 export default function App() {
   const [loggedIn, setLoggedIn] = useState(!!sessionStorage.getItem('key'))
@@ -46,6 +47,7 @@ export default function App() {
         <h1>PayFlow</h1>
         <button onClick={logout}>Log out</button>
         <Accounts />
+        {!sessionStorage.getItem('demo') && <Status />}
       </main>
     )
   }
