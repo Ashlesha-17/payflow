@@ -71,7 +71,8 @@ export default function Accounts() {
         {list.map(a => (
           <li key={a.id}>
             {a.ownerRef}: ₹{(a.balance / 100).toFixed(2)} <code>{a.id}</code>
-            <button onClick={() => topUp(a.id)}>Top up</button>
+            {!sessionStorage.getItem('demo') &&
+              <button onClick={() => topUp(a.id)}>Top up</button>}
           </li>
         ))}
       </ul>

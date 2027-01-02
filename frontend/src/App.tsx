@@ -19,11 +19,25 @@ export default function App() {
     }
   }
 
+  async function tryDemo() {
+    setError('')
+    try {
+      const { apiKey, accounts } = await api('/demo/session', { method: 'POST' })
+      sessionStorage.setItem('key', apiKey)
+      sessionStorage.setItem('demo', '1')
+      localStorage.setItem('accounts', JSON.stringify(accounts))
+      setLoggedIn(true)
+    } catch (err) {
+      setError((err as Error).message)
+    }
+  }
+
   function logout() {
     sessionStorage.removeItem('key')
     setKey('')
     setError('')
     setLoggedIn(false)
+    sessionStorage.removeItem('demo')
   }
 
   if (loggedIn) {
@@ -42,6 +56,7 @@ export default function App() {
       <input type="password" placeholder="Admin API key" value={key}
         onChange={e => setKey(e.target.value)} />
       <button>Log in</button>
+      <button type="button" onClick={tryDemo}>Try the demo</button>
       {error && <p>{error}</p>}
     </form>
   )

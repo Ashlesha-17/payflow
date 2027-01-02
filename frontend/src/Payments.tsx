@@ -2,8 +2,10 @@ import { useState } from 'react'
 import { api } from './api'
 
 type Account = { id: string; ownerRef: string }
-type Payment = { id: string; status: string; amount: number; refundedAmount: number }
-
+type Payment = {
+  id: string; status: string; amount: number; refundedAmount: number
+  events?: { toStatus: string; createdAt: string }[]
+}
 const post = (path: string, body: object = {}) =>
   api(path, {
     method: 'POST',
@@ -36,11 +38,12 @@ export default function Payments({ list, onDone }: { list: Account[]; onDone: ()
   })
 
   const create = () => run(async () => {
-    setP(await post('/payments', {
+    const created = await post('/payments', {
       payerAccountId: payer,
       merchantAccountId: shop,
       amount: Math.round(Number(amount) * 100),
-    }))
+    })
+    setP(await api(`/payments/${created.id}`))
   })
 
   const act = (name: string, body?: object) => run(async () => {
@@ -58,7 +61,8 @@ export default function Payments({ list, onDone }: { list: Account[]; onDone: ()
   return (
     <section>
       <h2>Payments</h2>
-      <button onClick={createShop}>Create shop</button>
+      {!sessionStorage.getItem('demo') &&
+        <button onClick={createShop}>Create shop</button>}
       <select value={payer} onChange={e => setPayer(e.target.value)}>
         <option value="">Payer</option>{options}
       </select>
@@ -78,6 +82,13 @@ export default function Payments({ list, onDone }: { list: Account[]; onDone: ()
           </>}
           {['captured', 'partially_refunded'].includes(p.status) &&
             <button onClick={refund}>Refund</button>}
+            <ul>
+            {p.events?.map((e, i) => (
+              <li key={i}>
+                {new Date(e.createdAt).toLocaleTimeString()} · {e.toStatus}
+              </li>
+            ))}
+          </ul>
         </div>
       )}
     </section>

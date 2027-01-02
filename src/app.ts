@@ -1,4 +1,5 @@
 import express from "express";
+import cors from "cors";
 import { env } from "./config/env";
 import { pool } from "./db/pool";
 import { authenticate, requireAdmin } from "./middleware/auth";
@@ -15,8 +16,10 @@ import { providerRouter } from "./modules/provider/provider.routes";
 import { reconciliationRouter } from "./modules/reconciliation/reconciliation.routes";
 import { transactionsRouter } from "./modules/transactions/transactions.routes";
 import { webhooksRouter } from "./modules/webhooks/webhooks.routes";
+import { demoRouter } from "./modules/demo/demo.routes";
 
 export const app = express();
+app.use(cors({ origin: process.env.FRONTEND_ORIGIN ?? "http://localhost:5173" }));
 
 app.use(express.json());
 
@@ -39,6 +42,7 @@ const apiRateLimit = rateLimit({
   cost: (req) => (req.method === "GET" ? 1 : 2),
 });
 
+if (process.env.DEMO_ENABLED === "true") app.use("/demo", demoRouter);
 // Everything below needs a valid API key, and is rate limited per key
 app.use(
   [
