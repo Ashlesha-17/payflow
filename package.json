@@ -10,7 +10,8 @@
     "start": "node dist/server.js",
     "test": "jest",
     "create-key": "tsx src/scripts/createKey.ts",
-    "integrity": "tsx src/scripts/integrity.ts"
+    "integrity": "tsx src/scripts/integrity.ts",
+    "migrate": "tsx src/scripts/migrate.ts"
   },
   "keywords": [],
   "author": "",

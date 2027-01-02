@@ -56,10 +56,8 @@ jobs:
 
       - name: Create the database tables
         run: |
-          for f in src/db/migrations/*.sql; do
-            echo "Applying $f"
-            psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$f"
-          done
+          npm run migrate
+          npm run migrate
 
       - name: Run all tests
         run: npm test -- --ci
